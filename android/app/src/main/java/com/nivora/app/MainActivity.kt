@@ -182,6 +182,23 @@ class MainActivity : AppCompatActivity() {
     // http(s) links (e.g. the WhatsApp caregiver-alert link) to an external app.
     // ---------------------------------------------------------------------
     private inner class NivoraWebViewClient : WebViewClient() {
+        // Serves the bundled OCR files (assets/ocr) to the page. No network is used.
+        override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+            val uri = request.url
+            if (uri.host != "appassets.androidplatform.net") return null
+            val name = uri.lastPathSegment ?: return null
+            val mime = if (name.endsWith(".js")) "text/javascript" else "application/octet-stream"
+            return try {
+                android.webkit.WebResourceResponse(
+                    mime, null, 200, "OK",
+                    mapOf("Access-Control-Allow-Origin" to "*"),
+                    assets.open("ocr/$name")
+                )
+            } catch (_: java.io.IOException) {
+                null
+            }
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
             val uri = request.url
             return when (uri.scheme) {

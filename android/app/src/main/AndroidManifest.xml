@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Nivora loads its UI from CDNs (styling, fonts, the on-device OCR library used by
-         "Scan bill") and needs the network for that. All personal data (expenses, medicines,
-         profile) itself stays only in the WebView's local storage on this device. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- No INTERNET permission: everything the app needs is bundled in assets. -->
 
     <!-- "Scan bill" opens the camera to photograph a receipt. -->
     <uses-permission android:name="android.permission.CAMERA" />

@@ -10,17 +10,22 @@ function loadImg(file) { return new Promise((res, rej) => { const u = URL.create
 
 function jpegOf(img, max, q) { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); }
 
+// OCR files are bundled in assets/ocr. MainActivity answers this address locally; nothing is downloaded.
+const OCR_BASE = 'https://appassets.androidplatform.net/ocr/';
+
 function loadTesseract() {
   return new Promise((res, rej) => {
     if (window.Tesseract) return res(window.Tesseract);
-    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-    s.onload = () => window.Tesseract ? res(window.Tesseract) : rej(new Error('ocr')); s.onerror = () => rej(new Error('offline')); document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = OCR_BASE + 'tesseract.min.js';
+    s.onload = () => window.Tesseract ? res(window.Tesseract) : rej(new Error('ocr')); s.onerror = () => rej(new Error('ocr')); document.head.appendChild(s);
   });
 }
 
 async function ocrText(dataUrl) {
   const T = await loadTesseract();
-  const r = await Promise.race([T.recognize(dataUrl, 'eng'), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))]);
+  const job = T.createWorker('eng', 1, { workerPath: OCR_BASE + 'worker.min.js', corePath: OCR_BASE, langPath: OCR_BASE, gzip: false, cacheMethod: 'none' })
+    .then(async w => { try { return await w.recognize(dataUrl); } finally { await w.terminate(); } });
+  const r = await Promise.race([job, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))]);
   return r.data.text || '';
 }
 
@@ -62,7 +67,7 @@ async function handleBillFile(file, root, out) {
   try { img = await loadImg(file); } catch { out.innerHTML = '<p class="text-sm text-red-600">Could not open that image.</p>'; return; }
   receipt = jpegOf(img, 900, .6); if (receipt.length > 250000) receipt = jpegOf(img, 900, .4);
   if (receipt.length > 400000) { out.innerHTML = '<p class="text-sm text-red-600">That photo is too large to store. Try a closer crop.</p>'; return; }
-  try { parsed = parseBillText(await ocrText(jpegOf(img, 1400, .85))); } catch { note = 'Couldn\'t auto-read this one (offline or blurry). Enter the total below.'; }
+  try { parsed = parseBillText(await ocrText(jpegOf(img, 1400, .85))); } catch { note = 'Couldn\'t auto-read this one (it may be blurry). Enter the total below.'; }
   if (parsed && parsed.medical) scanKind = 'medical';
   const notes = parsed ? (parsed.shop || (scanKind === 'medical' ? 'Pharmacy bill' : '')) : '';
   const cat = scanKind === 'medical' ? 'Health' : autoCategorize(notes);
