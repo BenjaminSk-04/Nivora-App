@@ -13,8 +13,9 @@ if (store.get('nivora_seed_ver') !== LEGACY_SEED_VERSION) {
 
 {
   const loaded = loadState();
+  const upToDate = loaded && loaded.user && loaded.schemaVersion === SCHEMA_VERSION;
   state = (loaded && loaded.user) ? migrateState(loaded) : freshState();
-  saveState();
+  if (!upToDate) saveState(); // skip rewriting unchanged data on every launch
 }
 
 if (state.user.largeText) document.documentElement.classList.add('large-text');

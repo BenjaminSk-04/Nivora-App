@@ -93,7 +93,7 @@ views['/dashboard'] = () => {
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-lg flex items-center justify-center text-white font-semibold" style="background:${catColor(e.category)}">${e.category[0]}</div>
             <div class="min-w-0">
-              <p class="font-medium text-slate-900 truncate">${esc(e.notes || e.category)}</p>
+              <p class="font-medium text-slate-900 truncate">${esc(noteText(e) || e.category)}</p>
               <p class="text-xs text-slate-500">${fmtDay(e.date)} · ${esc(nameOf(e.paidBy))} paid</p>
             </div>
           </div>

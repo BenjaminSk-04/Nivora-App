@@ -278,6 +278,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun createCaptureFile(): File {
         val dir = File(cacheDir, "captured").apply { mkdirs() }
+        // Remove earlier bill photos so the cache does not keep growing.
+        dir.listFiles()?.forEach { it.delete() }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         return File(dir, "bill_$stamp.jpg")
     }

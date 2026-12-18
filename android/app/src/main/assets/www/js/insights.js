@@ -65,11 +65,12 @@ function pastMonthHTML() {
 views['/insights'] = () => {
   const catSpent = categorySpentThisMonth();
   const pieData = CATEGORIES.map(c => ({ label:c, value:catSpent[c], color:catColor(c) })).filter(d => d.value > 0);
-  const sixMonths = [];
+  const sixMonths = [], byMonth = {};
+  for (const e of state.expenses) { const k = monthKey(e.date); byMonth[k] = (byMonth[k] || 0) + myShare(e); }
   for (let i = 5; i >= 0; i--) {
     const d = new Date(new Date().getFullYear(), new Date().getMonth() - i, 1);
     const key = monthKeyOffset(i);
-    sixMonths.push({ label: d.toLocaleDateString('en-IN', { month:'short' }), value: state.expenses.filter(e => monthKey(e.date) === key).reduce((s,e) => s + myShare(e), 0) });
+    sixMonths.push({ label: d.toLocaleDateString('en-IN', { month:'short' }), value: byMonth[key] || 0 });
   }
   return `
   <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 mb-4">Money</h1>

@@ -23,9 +23,14 @@ const daysAgoISO = n => {
 };
 
 
-const fmtINR = n => new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', maximumFractionDigits: 0 }).format(n);
+// Formatters are expensive to create, so build each one once and reuse it.
+const INR0 = new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', maximumFractionDigits: 0 });
+const INR2 = new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DAY_FMT = new Intl.DateTimeFormat('en-IN', { day:'numeric', month:'short' });
 
-const fmtINR2 = n => new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+const fmtINR = n => INR0.format(n);
+
+const fmtINR2 = n => INR2.format(n);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -39,7 +44,7 @@ const monthKeyOffset = n => { const d = new Date(); const x = new Date(d.getFull
 
 const prevMonthKey = () => monthKeyOffset(1);
 
-const fmtDay = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+const fmtDay = iso => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? 'Invalid Date' : DAY_FMT.format(d); };
 
 const catColor = c => ({Food:'#0d9488',Rent:'#6366f1',Utilities:'#f59e0b',Transport:'#3b82f6',Health:'#ec4899',Entertainment:'#8b5cf6',Other:'#64748b'}[c] || '#64748b');
 

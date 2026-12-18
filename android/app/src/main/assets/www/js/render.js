@@ -53,11 +53,16 @@ function checkDoseReminders() {
   }
 }
 
-setInterval(checkDoseReminders, 1000);
+// Reminders match on the clock minute, so checking every 10 s is enough and saves battery.
+setInterval(checkDoseReminders, 10000);
 
+// The Health screen only changes with the clock once a minute, so redraw only then.
+let drawnMinute = Math.floor(Date.now() / 60000);
 setInterval(() => {
+  const minute = Math.floor(Date.now() / 60000);
+  if (minute === drawnMinute) return;
   const path = (window.location.hash.replace(/^#/, '') || '/dashboard');
-  if (path === '/medicines' && !document.hidden) render();
-}, 15000);
+  if (path === '/medicines' && !document.hidden) { drawnMinute = minute; render(); }
+}, 5000);
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDoseReminders(); });

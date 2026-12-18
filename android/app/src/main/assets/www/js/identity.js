@@ -13,4 +13,7 @@ function displayName(key) { return key === ME ? (state.user.name || 'You') : key
 
 function nameOf(key) { return key === ME ? 'You' : key; }
 
+// Older settlement notes stored the internal key; show it as "You".
+function noteText(e) { return String(e.notes || '').split(ME).join('You'); }
+
 function membersList() { return [ME, ...(state.flatmates || [])]; }

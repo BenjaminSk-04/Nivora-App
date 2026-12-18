@@ -66,7 +66,7 @@ Nivora is a thin native Android shell around a self-contained web application.
 
 | Layer | Technology |
 |---|---|
-| Native shell | Kotlin 2.0, AndroidX (AppCompat, Activity, Core), Android Gradle Plugin 8.5, Gradle 8.9 |
+| Native shell | Kotlin (built into AGP), AndroidX (AppCompat, Activity, Core), Android Gradle Plugin 9.5.1, Gradle 9.9.4, JDK 25 |
 | Application | Vanilla JavaScript (ES2020), loaded as classic scripts |
 | Styling | Tailwind CSS 3.4.17 (prebuilt in `css/app.css`), bundled Inter fonts |
 | OCR | Tesseract.js 5.1.1, bundled in `assets/ocr` |

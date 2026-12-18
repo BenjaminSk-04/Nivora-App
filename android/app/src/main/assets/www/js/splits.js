@@ -91,7 +91,7 @@ views['/splits'] = () => {
             <div class="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold">${esc(nameOf(s.from)[0])}</div>
             <span class="text-slate-500 text-sm">→</span>
             <div class="w-7 h-7 rounded-full bg-teal-200 flex items-center justify-center text-xs font-bold text-teal-800">${esc(nameOf(s.to)[0])}</div>
-            <span class="text-sm text-slate-700 ml-1">${esc(nameOf(s.from))} pays ${esc(nameOf(s.to))}</span>
+            <span class="text-sm text-slate-700 ml-1">${esc(nameOf(s.from))} ${s.from === ME ? 'pay' : 'pays'} ${esc(nameOf(s.to))}</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="font-bold text-slate-900">${fmtINR2(s.amount)}</span>
@@ -108,7 +108,7 @@ views['/splits'] = () => {
 
 function markSettled(from, to, amount) {
   openModal('Mark settled?', `
-    <p class="text-slate-600 mb-4">${from} pays ${to} <strong>${fmtINR2(amount)}</strong>.</p>
+    <p class="text-slate-600 mb-4">${esc(nameOf(from))} ${from === ME ? 'pay' : 'pays'} ${esc(nameOf(to))} <strong>${fmtINR2(amount)}</strong>.</p>
     <div class="flex gap-2">
       <button onclick="closeModal()" class="flex-1 border py-2.5 rounded-lg">Cancel</button>
       <button onclick="confirmSettle('${from}','${to}',${amount})" class="flex-1 bg-teal-600 text-white font-semibold py-2.5 rounded-lg">Confirm</button>
@@ -119,7 +119,7 @@ function markSettled(from, to, amount) {
 function confirmSettle(from, to, amount) {
   state.expenses.push({
     id: 'exp_'+uid(), amount, category:'Other', date:todayISO(),
-    notes:`Settlement: ${from} → ${to}`, paidBy: from, receipt:null, settlement:true,
+    notes:`Settlement: ${nameOf(from)} → ${nameOf(to)}`, paidBy: from, receipt:null, settlement:true,
     split: { members: [from, to], mode:'exact', shares: { [from]: 0, [to]: amount } }
   });
   saveState(); closeModal(); render(); toast('Settlement recorded ✓','success');

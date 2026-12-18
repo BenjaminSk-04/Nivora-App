@@ -7,9 +7,8 @@ function isDoseDue(med, dateISO) {
   if (!med.active) return false;
   if (med.startDate && dateISO < med.startDate) return false;
   if (med.endDate && dateISO > med.endDate) return false;
-  const diffDays = Math.floor((new Date(dateISO) - new Date(med.startDate)) / 86400000);
   if (med.frequency === 'daily') return true;
-  if (med.frequency === 'alternate') return diffDays % 2 === 0;
+  if (med.frequency === 'alternate') return Math.floor((new Date(dateISO) - new Date(med.startDate)) / 86400000) % 2 === 0;
   if (med.frequency === 'weekly') return new Date(dateISO).getDay() === new Date(med.startDate).getDay();
   return true;
 }
@@ -47,11 +46,16 @@ function markDose(medId, time, status) {
 
 function adherence() {
   let taken = 0, total = 0;
+  const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   for (let i = 0; i < 30; i++) {
     const d = daysAgoISO(i);
     for (const med of state.medicines) {
       if (!isDoseDue(med, d)) continue;
-      for (const t of med.times) { total++; if (med.log?.[d]?.[t] === 'taken') taken++; }
+      for (const t of med.times) {
+        const [h, mi] = t.split(':').map(Number);
+        if (i === 0 && nowMin < h * 60 + mi) continue; // not due yet today
+        total++; if (med.log?.[d]?.[t] === 'taken') taken++;
+      }
     }
   }
   return total ? Math.round((taken / total) * 100) : 0;
@@ -142,7 +146,14 @@ function beepAlert(times = 3) {
 }
 
 /* "Common drug name" = same brand name or same active ingredient, ignoring strength and form (e.g. 500mg, tablet). */
+const drugKeys = new Map(); // same input always gives the same key, so compute it once
 function drugKey(v) {
+  let key = drugKeys.get(v);
+  if (key === undefined) drugKeys.set(v, key = makeDrugKey(v));
+  return key;
+}
+
+function makeDrugKey(v) {
   return String(v || '').toLowerCase()
     .replace(/\d+(\.\d+)?\s*(mg|mcg|µg|g|ml|iu|%)/g, ' ')
     .replace(/\b(tablets?|tabs?|capsules?|caps?|syrup|inhaler|injection|cream|drops?|sr|er|ip)\b/g, ' ')

@@ -21,12 +21,32 @@ function loadTesseract() {
   });
 }
 
+// The OCR engine takes a while to load, so keep it for later scans and free it after 2 idle minutes.
+let ocrWorker = null, ocrIdleTimer = 0;
+
+function getOcrWorker(T) {
+  if (!ocrWorker) ocrWorker = T.createWorker('eng', 1, { workerPath: OCR_BASE + 'worker.min.js', corePath: OCR_BASE, langPath: OCR_BASE, gzip: false, cacheMethod: 'none' });
+  return ocrWorker;
+}
+
+function releaseOcrWorker() {
+  const w = ocrWorker; ocrWorker = null; clearTimeout(ocrIdleTimer);
+  if (w) w.then(x => x.terminate()).catch(() => {});
+}
+
 async function ocrText(dataUrl) {
   const T = await loadTesseract();
-  const job = T.createWorker('eng', 1, { workerPath: OCR_BASE + 'worker.min.js', corePath: OCR_BASE, langPath: OCR_BASE, gzip: false, cacheMethod: 'none' })
-    .then(async w => { try { return await w.recognize(dataUrl); } finally { await w.terminate(); } });
-  const r = await Promise.race([job, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))]);
-  return r.data.text || '';
+  clearTimeout(ocrIdleTimer);
+  try {
+    const job = getOcrWorker(T).then(w => w.recognize(dataUrl));
+    let limit;
+    const r = await Promise.race([job, new Promise((_, rej) => { limit = setTimeout(() => rej(new Error('timeout')), 60000); })]).finally(() => clearTimeout(limit));
+    ocrIdleTimer = setTimeout(releaseOcrWorker, 120000);
+    return r.data.text || '';
+  } catch (err) {
+    releaseOcrWorker(); // start fresh next time
+    throw err;
+  }
 }
 
 function parseBillText(txt) {

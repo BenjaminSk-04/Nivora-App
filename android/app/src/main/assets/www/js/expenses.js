@@ -5,9 +5,11 @@
 
 function myShare(e) { if (e.settlement) return 0; if (e.split) return e.split.shares[ME] || 0; return (e.paidBy && e.paidBy !== ME) ? 0 : e.amount; }
 
-function expensesThisMonth() { return state.expenses.filter(e => monthKey(e.date) === thisMonthKey()); }
+function expensesInMonth(key) { return state.expenses.filter(e => monthKey(e.date) === key); }
 
-function expensesPrevMonth() { return state.expenses.filter(e => monthKey(e.date) === prevMonthKey()); }
+function expensesThisMonth() { return expensesInMonth(thisMonthKey()); }
+
+function expensesPrevMonth() { return expensesInMonth(prevMonthKey()); }
 
 function totalSpentThisMonth() { return expensesThisMonth().reduce((s,e) => s + myShare(e), 0); }
 
@@ -15,9 +17,10 @@ function totalSpentThisMonth() { return expensesThisMonth().reduce((s,e) => s + 
 let expenseFilter = { cat:'all', search:'' };
 
 function expenseListHTML() {
+  const query = expenseFilter.search.toLowerCase(), currentMonth = thisMonthKey();
   const filtered = state.expenses
     .filter(e => expenseFilter.cat === 'all' || e.category === expenseFilter.cat)
-    .filter(e => !expenseFilter.search || (e.notes||'').toLowerCase().includes(expenseFilter.search.toLowerCase()))
+    .filter(e => !query || noteText(e).toLowerCase().includes(query))
     .sort((a,b) => b.date.localeCompare(a.date));
 
   const grouped = {};
@@ -31,11 +34,11 @@ function expenseListHTML() {
   return sortedMonths.length ? sortedMonths.map(mk => {
       const monthExpenses = grouped[mk];
       const monthTotal = monthExpenses.reduce((s, e) => s + myShare(e), 0);
-      const isCurrent = mk === thisMonthKey();
+      const isCurrent = mk === currentMonth;
       const monthName = new Date(mk + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 
       return `
-        <div class="mt-6">
+        <div class="mt-6" style="content-visibility:auto;contain-intrinsic-size:auto 500px">
           <div class="flex items-center justify-between mb-3 px-1">
             <h2 class="text-lg font-bold text-slate-800">
               ${isCurrent ? 'This Month <span class="text-slate-400 font-medium">(' + monthName + ')</span>' : monthName}
@@ -48,7 +51,7 @@ function expenseListHTML() {
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold flex-shrink-0" style="background:${catColor(e.category)}">${e.category[0]}</div>
                   <div class="min-w-0 flex-1">
-                    <p class="font-medium text-slate-900 truncate">${esc(e.notes || e.category)}</p>
+                    <p class="font-medium text-slate-900 truncate">${esc(noteText(e) || e.category)}</p>
                     <p class="text-xs text-slate-500">${e.category} · ${fmtDay(e.date)} · ${esc(nameOf(e.paidBy))} paid ${e.split ? '· shared' : ''}</p>
                   </div>
                 </div>
@@ -195,7 +198,7 @@ function openEditExpense(id) {
       <label class="block"><span class="text-sm font-medium">Amount (₹)</span>
         <input type="number" name="amount" value="${e.amount}" required class="mt-1 w-full px-3 py-2.5 border rounded-lg"/></label>
       <label class="block"><span class="text-sm font-medium">Notes</span>
-        <input type="text" name="notes" value="${esc(e.notes)}" class="mt-1 w-full px-3 py-2.5 border rounded-lg"/></label>
+        <input type="text" name="notes" value="${esc(noteText(e))}" class="mt-1 w-full px-3 py-2.5 border rounded-lg"/></label>
       <div class="flex gap-2 pt-2">
         <button type="button" onclick="closeModal()" class="flex-1 border py-2.5 rounded-lg">Cancel</button>
         <button type="submit" class="flex-1 bg-teal-600 text-white font-semibold py-2.5 rounded-lg">Save</button>
@@ -204,13 +207,17 @@ function openEditExpense(id) {
     root.querySelector('#editExp').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const fd = new FormData(ev.target);
+      const oldAmount = e.amount;
       e.amount = Number(fd.get('amount'));
       e.notes = fd.get('notes');
-      if (e.split) {
+      if (e.split && e.amount !== oldAmount) { // notes-only edits leave the split alone
         const ms = e.split.members;
         if (e.settlement) {
           const to = ms.find(m => m !== e.paidBy);
           e.split.shares = { [e.paidBy]: 0, [to]: e.amount };
+        } else if (e.split.mode === 'percent' || e.split.mode === 'shares') { // keep each person's proportion
+          const parts = splitShares(e.amount, 'shares', ms.map(m => e.split.shares[m] || 0));
+          e.split.shares = Object.fromEntries(ms.map((m, i) => [m, parts[i]]));
         } else {
           const per = Math.round((e.amount / ms.length) * 100) / 100;
           const shares = {};
@@ -243,7 +250,10 @@ function deleteExpense(id) {
 
 function refreshExpenseList() { const box = $('#expList'); if (box) box.innerHTML = expenseListHTML(); }
 
-function handleExpenseSearch(el) { expenseFilter.search = el.value; refreshExpenseList(); }
+let searchTimer = 0;
+function handleExpenseSearch(el) { // wait for a pause in typing before rebuilding the list
+  expenseFilter.search = el.value; clearTimeout(searchTimer); searchTimer = setTimeout(refreshExpenseList, 150);
+}
 
 function handleCatFilter(el) { expenseFilter.cat = el.value; refreshExpenseList(); }
 
